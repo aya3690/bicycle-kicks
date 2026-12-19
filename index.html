@@ -378,7 +378,12 @@ canvas[data-src] {
           GH + '/file.riv',
           CDN + '/file.riv'
         ];
+        // 非线程环境（GitHub Pages 无 COOP/COEP）运行时必须用 fallback 版 wasm，
+        // 线程版 rive.wasm 会导致 RiveFile.init 直接失败
         var WASM_CANDIDATES = [
+          NPM + '/rive_fallback.wasm',
+          GH + '/rive_fallback.wasm',
+          CDN + '/rive_fallback.wasm',
           NPM + '/rive.wasm',
           GH + '/rive.wasm',
           CDN + '/rive.wasm'
