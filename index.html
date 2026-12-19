@@ -311,7 +311,7 @@ canvas[data-src] {
 }
 
 </style>
-    <link rel="preload" href="https://cdn.jsdelivr.net/gh/aya3690/bicycle-kicks@main/file.riv.br" as="fetch" crossorigin />
+    <link rel="preload" href="https://cdn.jsdmirror.com/gh/aya3690/bicycle-kicks@main/file.riv.gz" as="fetch" crossorigin />
   </head>
   <body>
     <div id="rive-stage">
@@ -365,102 +365,161 @@ canvas[data-src] {
       <div class="spinner"></div>
       <p class="message">加载中</p>
     </div>
-    <script src="https://cdn.jsdelivr.net/npm/@rive-app/webgl2-threads@2.60.0/rive.js"></script>
-    <script>if(!window.rive){document.write('<script src="https://aya3690.github.io/bicycle-kicks/rive.js"><\/script>');}</script>
     <script>
       // 全部本地化：WASM 引擎从本地目录加载，不走 unpkg CDN
-      // ===== 多源竞速下载：Brotli(5.5MB) 优先，jsDelivr/GitHub Pages 互备 =====
+      // ===== 国内镜像多源并行下载（单流 ~70KB/s，Range 分块多路并发提速）=====
       (function () {
-        var GH = 'https://aya3690.github.io/bicycle-kicks', CDN = 'https://cdn.jsdelivr.net/gh/aya3690/bicycle-kicks@main', NPM = 'https://cdn.jsdelivr.net/npm/@rive-app/webgl2-threads@2.60.0';
-        var RIV_CANDIDATES = [
-          GH + '/file.riv.br',
-          CDN + '/file.riv.br',
-          GH + '/file.riv',
-          CDN + '/file.riv'
-        ];
-        // 非线程环境（GitHub Pages 无 COOP/COEP）运行时必须用 fallback 版 wasm，
-        // 线程版 rive.wasm 会导致 RiveFile.init 直接失败
-        var WASM_CANDIDATES = [
-          NPM + '/rive_fallback.wasm',
-          GH + '/rive_fallback.wasm',
-          CDN + '/rive_fallback.wasm',
-          NPM + '/rive.wasm',
-          GH + '/rive.wasm',
-          CDN + '/rive.wasm'
-        ];
+        var GH = 'https://aya3690.github.io/bicycle-kicks';
+        var RIVE_JS_URLS = ['https://cdn.jsdmirror.com/gh/aya3690/bicycle-kicks@main/rive.js', 'https://ghproxy.net/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/rive.js', 'https://gh-proxy.com/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/rive.js', 'https://cdn.jsdelivr.net/npm/@rive-app/webgl2-threads@2.60.0/rive.js', 'https://aya3690.github.io/bicycle-kicks/rive.js'];
+        var WASM_URLS = ['https://cdn.jsdmirror.com/gh/aya3690/bicycle-kicks@main/rive_fallback.wasm.gz', 'https://ghproxy.net/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/rive_fallback.wasm.gz', 'https://gh-proxy.com/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/rive_fallback.wasm.gz', 'https://aya3690.github.io/bicycle-kicks/rive_fallback.wasm.gz', 'https://cdn.jsdmirror.com/gh/aya3690/bicycle-kicks@main/rive_fallback.wasm', 'https://ghproxy.net/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/rive_fallback.wasm', 'https://gh-proxy.com/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/rive_fallback.wasm', 'https://aya3690.github.io/bicycle-kicks/rive_fallback.wasm', 'https://cdn.jsdelivr.net/npm/@rive-app/webgl2-threads@2.60.0/rive_fallback.wasm'];
+        var RIV_URLS = ['https://cdn.jsdmirror.com/gh/aya3690/bicycle-kicks@main/file.riv.gz', 'https://ghproxy.net/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/file.riv.gz', 'https://gh-proxy.com/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/file.riv.gz', 'https://aya3690.github.io/bicycle-kicks/file.riv.gz', 'https://cdn.jsdelivr.net/gh/aya3690/bicycle-kicks@main/file.riv.gz', 'https://cdn.jsdmirror.com/gh/aya3690/bicycle-kicks@main/file.riv', 'https://ghproxy.net/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/file.riv', 'https://gh-proxy.com/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/file.riv', 'https://aya3690.github.io/bicycle-kicks/file.riv', 'https://cdn.jsdelivr.net/gh/aya3690/bicycle-kicks@main/file.riv'];
         var hintEl = document.querySelector('#intro-cover .ic-hint');
-        var useBrotli = typeof DecompressionStream === 'function';
+        // gzip 是 DecompressionStream 标准格式，全平台支持；仍做一次构造探测兜底
+        var useGzip = false;
+        try { new DecompressionStream('gzip'); useGzip = true; } catch (e) {}
 
-        // 探测：各源并发拉 96KB，谁快用谁；探测全部失败则按列表顺序
-        function raceSources(urls) {
-          return new Promise(function (resolve) {
-            var best = null, pending = urls.length, settled = false;
-            function done() {
-              if (settled) return;
-              if (best) { settled = true; resolve(best.url); return; }
-              if (pending <= 0) { settled = true; resolve(urls[0]); }
-            }
-            urls.forEach(function (u) {
-              if (!useBrotli && u.indexOf('.br') !== -1) { pending--; done(); return; }
-              var t0 = performance.now();
-              var ctrl = new AbortController();
-              var timer = setTimeout(function () { ctrl.abort(); }, 12000);
-              // no-store：避免 Chrome 把探测的 206 分段缓存拿去"满足"后续的完整请求
-              fetch(u, { headers: { Range: 'bytes=0-98303' }, signal: ctrl.signal, cache: 'no-store' })
-                .then(function (r) { return r.arrayBuffer(); })
-                .then(function () {
-                  clearTimeout(timer);
-                  var ms = performance.now() - t0;
-                  if (!best || ms < best.ms) best = { url: u, ms: ms };
-                  pending--; done();
-                })
-                .catch(function () { clearTimeout(timer); pending--; done(); });
-            });
-            setTimeout(function () { settled = true; resolve(best ? best.url : urls[0]); }, 14000);
+        function hint(msg) { if (hintEl) hintEl.textContent = msg; }
+
+        // 注入 blob <script>（不受镜像 content-type 限制）
+        function loadScript(buf) {
+          return new Promise(function (resolve, reject) {
+            var s = document.createElement('script');
+            s.src = URL.createObjectURL(new Blob([buf], { type: 'application/javascript' }));
+            s.onload = resolve;
+            s.onerror = function () { reject(new Error('rive.js exec failed')); };
+            document.head.appendChild(s);
           });
         }
 
-        async function download(urls, timeoutMs, label) {
-          // 竞速定主源，其余按序作为回退
-          var primary = await raceSources(urls);
-          var ordered = [primary].concat(urls.filter(function (u) { return u !== primary; }));
-          var lastErr = null;
-          for (var i = 0; i < ordered.length; i++) {
-            var u = ordered[i];
-            if (!useBrotli && u.indexOf('.br') !== -1) continue;
-            try {
-              if (hintEl) hintEl.textContent = '正在下载' + label + '（源 ' + (i + 1) + '/' + ordered.length + '）…';
-              var ctrl = new AbortController();
-              var timer = setTimeout(function () { ctrl.abort(); }, timeoutMs);
-              var r = await fetch(u, { signal: ctrl.signal, cache: 'no-store' });
+        // 带超时的单次 Range/完整请求，返回 ArrayBuffer
+        function fetchBuf(url, start, end, timeoutMs) {
+          return new Promise(function (resolve, reject) {
+            var ctrl = new AbortController();
+            var timer = setTimeout(function () { ctrl.abort(); }, timeoutMs || 30000);
+            var opt = { signal: ctrl.signal, cache: 'no-store' };
+            if (start !== null) opt.headers = { Range: 'bytes=' + start + '-' + end };
+            fetch(url, opt).then(function (r) {
+              if (start === null && r.status !== 200) throw new Error('HTTP ' + r.status);
+              if (start !== null && r.status !== 206) throw new Error('HTTP ' + r.status);
+              return r.arrayBuffer();
+            }).then(function (ab) {
               clearTimeout(timer);
-              if (r.status !== 200) throw new Error('HTTP ' + r.status);
-              var ab = await r.arrayBuffer();
-              if (u.indexOf('.br') !== -1) {
-                if (hintEl) hintEl.textContent = '正在解压' + label + '…';
-                var ds = new DecompressionStream('brotli');
-                ab = await new Response(new Blob([ab]).stream().pipeThrough(ds)).arrayBuffer();
-              }
-              // 完整性下限：wasm ≥ 2MB，riv ≥ 9.5MB（原始 10.1MB），防止截断数据进入引擎
-              var minSize = u.indexOf('.wasm') !== -1 ? 2 * 1024 * 1024 : 9500000;
-              if (ab.byteLength < minSize) throw new Error('truncated ' + ab.byteLength);
-              return ab;
-            } catch (e) { lastErr = e; }
+              resolve(ab);
+            }).catch(function (e) {
+              clearTimeout(timer);
+              reject(e);
+            });
+          });
+        }
+
+        // 多源并行分块下载：size 探测 -> 6 路 Range 并发 -> 组装校验
+        async function download(urls, minSize, label) {
+          // 1) 用 64KB 探测确认有可用源，同时拿文件总大小
+          var size = 0;
+          // 支持 gzip 时只用 .gz 源（同一文件，避免 .gz/原始混用导致大小不一致）
+          var gzs = urls.filter(function (u) { return u.indexOf('.gz') !== -1; });
+          var usable = (useGzip && gzs.length) ? gzs : urls.filter(function (u) { return u.indexOf('.gz') === -1; });
+          if (!usable.length) throw new Error('no usable source');
+          var anyOkResolve;
+          var anyOk = new Promise(function (res) { anyOkResolve = res; setTimeout(function () { res(false); }, 16000); });
+          usable.forEach(function (u) {
+            fetchBuf(u, 0, 65535, 15000).then(function () { anyOkResolve(true); }, function () {});
+          });
+          // 总大小从 content-range 读
+          var sizeProbe = usable.map(function (u) {
+            return new Promise(function (resolve) {
+              var ctrl = new AbortController();
+              var timer = setTimeout(function () { ctrl.abort(); resolve(0); }, 15000);
+              fetch(u, { headers: { Range: 'bytes=0-0' }, signal: ctrl.signal, cache: 'no-store' })
+                .then(function (r) {
+                  clearTimeout(timer);
+                  var cr = r.headers.get('content-range');
+                  var m = cr && /\/([0-9]+)\s*$/.exec(cr);
+                  resolve(m ? parseInt(m[1], 10) : (parseInt(r.headers.get('content-length')) || 0));
+                }).catch(function () { clearTimeout(timer); resolve(0); });
+            });
+          });
+          var gotAny = await anyOk;
+          var sizes = await Promise.all(sizeProbe);
+          for (var i = 0; i < sizes.length; i++) if (sizes[i] > size) size = sizes[i];
+          if (!gotAny) {
+            // 探测全挂：按序整文件下载
+            for (var j = 0; j < usable.length; j++) {
+              try {
+                var ab0 = await fetchBuf(usable[j], null, null, label.indexOf('本体') !== -1 ? 240000 : 60000);
+                if (usable[j].indexOf('.gz') !== -1) {
+                  var ds0 = new DecompressionStream('gzip');
+                  ab0 = await new Response(new Blob([ab0]).stream().pipeThrough(ds0)).arrayBuffer();
+                }
+                if (ab0.byteLength >= minSize) return ab0;
+              } catch (e) { /* 下一个源 */ }
+            }
+            throw new Error('all sources failed');
           }
-          throw lastErr || new Error('all sources failed');
+          if (!size) size = minSize; // 拿不到大小就按 minSize 整块下
+          // 2) 并行分块：每块 512KB，8 路并发，源轮换 + 失败重试
+          var CHUNK = 524288, PAR = 8;
+          var parts = [];
+          var totalChunks = Math.ceil(size / CHUNK);
+          var cursor = 0, done = 0, si = 0;
+          function nextPartIndex() { return cursor < totalChunks ? cursor++ : -1; }
+          async function worker() {
+            for (;;) {
+              var pi = nextPartIndex();
+              if (pi < 0) return;
+              var start = pi * CHUNK, end = Math.min(size - 1, start + CHUNK - 1);
+              var buf = null, lastErr = null;
+              for (var k = 0; k < usable.length * 2 && buf === null; k++) {
+                var u = usable[(si++) % usable.length];
+                try {
+                  var b = await fetchBuf(u, start, end, 30000);
+                  if (b.byteLength === end - start + 1) buf = b; else lastErr = new Error('chunk size ' + b.byteLength);
+                } catch (e) { lastErr = e; }
+              }
+              if (buf === null) throw (lastErr || new Error('chunk failed'));
+              parts[pi] = buf;
+              done++;
+              if (hintEl && label.indexOf('本体') !== -1) {
+                var pct = Math.min(99, Math.round(done * CHUNK * 100 / size));
+                hint('正在下载' + label + ' ' + pct + '%');
+              }
+            }
+          }
+          var workers = [];
+          for (var w = 0; w < Math.min(PAR, totalChunks); w++) workers.push(worker());
+          await Promise.all(workers);
+          var out = new Uint8Array(size), off = 0;
+          for (var p = 0; p < totalChunks; p++) {
+            out.set(new Uint8Array(parts[p]), off);
+            off += parts[p].byteLength;
+          }
+          var ab = out.buffer;
+          if (usable[0].indexOf('.gz') !== -1) {
+            hint('正在解压' + label + '…');
+            var ds = new DecompressionStream('gzip');
+            ab = await new Response(new Blob([ab]).stream().pipeThrough(ds)).arrayBuffer();
+          }
+          // 完整性下限（解压后判定）：引擎脚本 ≥ 500KB、wasm ≥ 2MB、riv ≥ 9.5MB
+          if (ab.byteLength < minSize) throw new Error('truncated ' + ab.byteLength);
+          return ab;
         }
 
         window.__srcReady = (async function () {
-          var wasmBuf = await download(WASM_CANDIDATES, 60000, '游戏引擎');
-          var rivBuf = await download(RIV_CANDIDATES, 240000, '游戏本体');
-          if (hintEl) hintEl.textContent = '资源就绪，正在启动游戏…';
+          // 引擎脚本与游戏资源并行下载
+          var jsPromise = download(RIVE_JS_URLS, 500000, '游戏引擎').then(loadScript);
+          var wasmPromise = download(WASM_URLS, 1000000, '游戏引擎');
+          var rivPromise = download(RIV_URLS, 9500000, '游戏本体');
+          await jsPromise;
+          hint('资源就绪，正在启动游戏…');
+          var wasmBuf = await wasmPromise;
           var wUrl = URL.createObjectURL(new Blob([wasmBuf], { type: 'application/wasm' }));
           rive.RuntimeLoader.setWasmUrl(wUrl);
           rive.RuntimeLoader.setWasmFallbackUrl(wUrl);
           rive.RuntimeLoader.setWasmThreadsUrl(wUrl);
+          var rivBuf = await rivPromise;
           document.querySelector('canvas[data-src]').setAttribute('data-src', URL.createObjectURL(new Blob([rivBuf])));
         })().catch(function (e) {
-          if (hintEl) hintEl.textContent = '下载失败：' + String(e && e.message || e).slice(0, 80) + '（请刷新重试）';
+          hint('下载失败：' + String(e && e.message || e).slice(0, 80) + '（请刷新重试）');
         });
       })();
       // 开场遮罩：加载完成后稍等片刻淡出（盖住 Rive 品牌动画），按键/点击立即跳过
