@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>球员创建 - 自行车倒钩</title>
+<style>
+  :root {
+    --ink: #2b2140;
+    --paper: #fff8ec;
+    --accent: #17b0a5;
+    --accent-dark: #0e857c;
+    --orange: #ff8a3d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    background: linear-gradient(160deg, #1d2b53 0%, #2b3f77 45%, #3a5a9c 100%);
+    color: var(--ink);
+    min-height: 100vh;
+    padding: 20px;
+  }
+  header {
+    max-width: 1180px; margin: 0 auto 16px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  header h1 { color: #fff; font-size: 26px; letter-spacing: 2px; text-shadow: 0 3px 0 rgba(0,0,0,.25); }
+  header a {
+    color: #fff; text-decoration: none; background: rgba(255,255,255,.14);
+    border: 1px solid rgba(255,255,255,.35); padding: 8px 16px; border-radius: 999px; font-size: 14px;
+  }
+  header a:hover { background: rgba(255,255,255,.28); }
+  .layout { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: 440px 1fr; gap: 18px; }
+  @media (max-width: 920px) { .layout { grid-template-columns: 1fr; } }
+  .panel { background: var(--paper); border-radius: 18px; padding: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.35); border: 3px solid #fff; }
+  .stage { text-align: center; }
+  canvas#preview { width: 100%; border-radius: 14px; border: 3px solid var(--ink); background: #79b356; }
+  .nameplate { margin-top: 12px; font-size: 22px; font-weight: 700; display: flex; justify-content: center; gap: 12px; align-items: baseline; }
+  .nameplate .num { background: var(--ink); color: #fff; border-radius: 8px; padding: 2px 10px; font-size: 20px; }
+  .group { margin-bottom: 16px; }
+  .group > label.title { display: block; font-weight: 700; font-size: 15px; margin-bottom: 8px; border-left: 4px solid var(--accent); padding-left: 8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .swatch { width: 30px; height: 30px; border-radius: 50%; border: 3px solid #fff; outline: 2px solid #d8cfbe; cursor: pointer; }
+  .swatch.active { outline: 3px solid var(--ink); transform: scale(1.12); }
+  .chip { padding: 6px 14px; border-radius: 999px; border: 2px solid #d8cfbe; background: #fff; cursor: pointer; font-size: 14px; }
+  .chip.active { background: var(--accent); border-color: var(--accent-dark); color: #fff; font-weight: 700; }
+  .sprite-pick { display: flex; gap: 10px; }
+  .sprite-pick .opt { border: 3px solid #d8cfbe; border-radius: 12px; background: #bfe3ff; cursor: pointer; overflow: hidden; width: 84px; height: 106px; display: flex; align-items: flex-end; justify-content: center; }
+  .sprite-pick .opt.active { border-color: var(--ink); }
+  .sprite-pick .opt img { max-width: 78px; max-height: 100px; }
+  input[type="text"] { padding: 8px 10px; border: 2px solid #d8cfbe; border-radius: 10px; font-size: 15px; width: 170px; background: #fff; color: var(--ink); }
+  input[type="color"] { width: 44px; height: 34px; border: 2px solid #d8cfbe; border-radius: 8px; background: #fff; padding: 2px; cursor: pointer; }
+  .btn { border: none; border-radius: 12px; padding: 12px 18px; font-size: 16px; font-weight: 700; cursor: pointer; color: #fff; background: var(--accent); box-shadow: 0 4px 0 var(--accent-dark); transition: transform .06s; }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--accent-dark); }
+  .btn.secondary { background: #7a6fb3; box-shadow: 0 4px 0 #584d8f; }
+  .btn.warn { background: var(--orange); box-shadow: 0 4px 0 #cc6514; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+  .roster { margin-top: 20px; max-width: 1180px; margin-left: auto; margin-right: auto; }
+  .roster h2 { color: #fff; font-size: 18px; margin-bottom: 10px; text-shadow: 0 2px 0 rgba(0,0,0,.25); }
+  .roster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .card { background: var(--paper); border-radius: 12px; padding: 10px; border: 3px solid #fff; cursor: pointer; text-align: center; position: relative; }
+  .card:hover { border-color: var(--accent); }
+  .card img { width: 100%; border-radius: 8px; background: #79b356; }
+  .card .cname { font-weight: 700; margin-top: 6px; font-size: 14px; }
+  .card .del { position: absolute; top: 6px; right: 6px; background: rgba(0,0,0,.55); color: #fff; border: none; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; font-size: 12px; line-height: 1; }
+  .hint { color: #cfd8ff; font-size: 13px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>球员创建间</h1>
+  <a href="/index.html">返回游戏</a>
+</header>
+
+<div class="layout">
+  <div class="panel stage">
+    <canvas id="preview" width="420" height="520"></canvas>
+    <div class="nameplate"><span id="npName">新球员</span><span class="num" id="npNum">10</span></div>
+  </div>
+
+  <div class="panel">
+    <div class="group">
+      <label class="title">角色（取自游戏真实立绘）</label>
+      <div class="sprite-pick" id="spritePick"></div>
+    </div>
+
+    <div class="group">
+      <label class="title">姓名 / 号码</label>
+      <div class="row">
+        <input type="text" id="pname" maxlength="10" value="新球员" />
+        <input type="text" id="pnum" maxlength="2" value="10" style="width:70px" />
+      </div>
+    </div>
+
+    <div class="group">
+      <label class="title">球衣配色（整套队伍预设）</label>
+      <div class="row">
+        <button class="chip" data-team="teal">青队</button>
+        <button class="chip" data-team="orange">橙队</button>
+        <button class="chip" data-team="night">夜训队</button>
+        <button class="chip" data-team="rose">玫瑰队</button>
+        <button class="chip" data-team="forest">森林队</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <label class="title">自定义颜色</label>
+      <div class="row">
+        <label>上衣 <input type="color" id="cJersey" value="#2aa8a0" /></label>
+        <label>短裤 <input type="color" id="cShorts" value="#233057" /></label>
+        <label>长袜 <input type="color" id="cSocks" value="#ffffff" /></label>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn secondary" id="btnRandom">随机生成</button>
+      <button class="btn" id="btnSave">保存球员</button>
+      <button class="btn" id="btnSend" style="background:#e2607e;box-shadow:0 4px 0 #a83a56;">推送到游戏</button>
+      <button class="btn warn" id="btnExport">导出图片</button>
+    </div>
+    <div class="hint" style="color:#8a7f6e;margin-top:10px;">
+      「推送到游戏」后：① 比赛里青队实时穿上该球员配色；② 昵称界面自动填入（名字转为 A-Z 加号码）。<br>
+      也可在游戏内点右上角「出场球员」随时换人，无需重开页面。
+    </div>
+  </div>
+</div>
+
+<div class="roster">
+  <h2>我的阵容（保存在本机浏览器）</h2>
+  <div class="roster-grid" id="rosterGrid"></div>
+  <div class="hint">角色立绘直接取自游戏 4K 实机渲染；配色通过对原图色相迁移实现，光影与笔触保持游戏原样。数据仅存本机。</div>
+</div>
+
+<script>
+'use strict';
+/* ================= 角色与配色数据 ================= */
+// 每个角色的源色相区间（从 4K 实机图采样），换色只作用于这些区间
+const SPRITES = [
+  { id: 'boy',    name: '卷发男孩', src: 'assets/sprite_boy.png',
+    shirtHue: [168, 202], shortsHue: [30, 52], hasWhiteSocks: true },
+  { id: 'girl',   name: '马尾女孩', src: 'assets/sprite_girl.png',
+    shirtHue: [165, 200], shortsHue: [208, 252], hasWhiteSocks: true },
+  { id: 'bigboy', name: '棕发男孩', src: 'assets/sprite_bigboy.png',
+    shirtHue: [168, 205], shortsHue: [208, 252], hasWhiteSocks: true },
+];
+const TEAMS = {
+  teal:   { jersey: '#2aa8a0', shorts: '#233057', socks: '#ffffff' },
+  orange: { jersey: '#ff8a3d', shorts: '#3b2d53', socks: '#ffffff' },
+  night:  { jersey: '#2b3a67', shorts: '#1a2340', socks: '#dfe6f5' },
+  rose:   { jersey: '#e2607e', shorts: '#5d2a44', socks: '#ffffff' },
+  forest: { jersey: '#3f8f4f', shorts: '#274a2e', socks: '#e8f5d0' },
+};
+
+const state = { sprite: 'boy', name: '新球员', num: '10',
+                jersey: TEAMS.teal.jersey, shorts: TEAMS.teal.shorts, socks: TEAMS.teal.socks };
+
+/* ================= 工具 ================= */
+function rgbToHsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d) {
+    if (mx === r) h = ((g - b) / d) % 6;
+    else if (mx === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60; if (h < 0) h += 360;
+  }
+  return [h, mx ? d / mx : 0, mx];
+}
+function hexToHsv(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return rgbToHsv((n >> 16) & 255, (n >> 8) & 255, n & 255);
+}
+function hsvToRgb(h, s, v) {
+  h = ((h % 360) + 360) % 360;
+  const c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c;
+  let r, g, b;
+  if (h < 60) [r, g, b] = [c, x, 0];
+  else if (h < 120) [r, g, b] = [x, c, 0];
+  else if (h < 180) [r, g, b] = [0, c, x];
+  else if (h < 240) [r, g, b] = [0, x, c];
+  else if (h < 300) [r, g, b] = [x, 0, c];
+  else [r, g, b] = [c, 0, x];
+  return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+}
+
+/* ================= 图像重着色 ================= */
+const spriteCache = {};
+function loadSprite(id) {
+  return new Promise(resolve => {
+    if (spriteCache[id]) return resolve(spriteCache[id]);
+    const sp = SPRITES.find(s => s.id === id);
+    const img = new Image();
+    img.onload = () => { spriteCache[id] = img; resolve(img); };
+    img.src = sp.src;
+  });
+}
+
+// 核心：按源色相区间迁移到目标色，保留明度/饱和度分布（光影不变）
+function recolorImage(img, sp, cfg) {
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const cx = c.getContext('2d');
+  cx.drawImage(img, 0, 0);
+  const data = cx.getImageData(0, 0, c.width, c.height);
+  const px = data.data;
+  const tJersey = hexToHsv(cfg.jersey), tShorts = hexToHsv(cfg.shorts), tSocks = hexToHsv(cfg.socks);
+  const sJersey = (sp.shirtHue[0] + sp.shirtHue[1]) / 2;
+  const sShorts = (sp.shortsHue[0] + sp.shortsHue[1]) / 2;
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i + 3] < 40) continue;
+    const [h, s, v] = rgbToHsv(px[i], px[i + 1], px[i + 2]);
+    let nh = null, ns = s, nv = v;
+    if (h >= sp.shirtHue[0] && h <= sp.shirtHue[1] && s > 0.18) {
+      // 青绿球衣 -> 目标色（含鞋，鞋与球衣同色）
+      nh = tJersey[0] + (h - sJersey) * 0.25;
+      ns = Math.min(1, s * (tJersey[1] > 0.3 ? tJersey[1] / 0.55 : tJersey[1] / 0.2));
+      nv = v * (0.55 + tJersey[2] * 0.55);
+    } else if (h >= sp.shortsHue[0] && h <= sp.shortsHue[1] && s > 0.12) {
+      nh = tShorts[0] + (h - sShorts) * 0.2;
+      ns = Math.min(1, s * (tShorts[1] > 0.2 ? 0.9 : 0.35));
+      nv = v * (0.5 + tShorts[2] * 0.6);
+    } else if (sp.hasWhiteSocks && s < 0.22 && v > 0.72) {
+      // 白袜 -> 目标色（轻微染色，保持织物质感）
+      nh = tSocks[0];
+      ns = Math.max(s, tSocks[1] * 0.55);
+      nv = v * (0.6 + tSocks[2] * 0.42);
+    }
+    if (nh !== null) {
+      const [r, g, b] = hsvToRgb(nh, Math.min(1, Math.max(0, ns)), Math.min(1, Math.max(0, nv)));
+      px[i] = r; px[i + 1] = g; px[i + 2] = b;
+    }
+  }
+  cx.putImageData(data, 0, 0);
+  return c;
+}
+
+/* ================= 预览渲染 ================= */
+const cv = document.getElementById('preview');
+const ctx = cv.getContext('2d');
+const GRASS = new Image(); GRASS.src = 'assets/grass_bg.png';
+
+function drawScene(targetCtx, w, h, cfg, callback) {
+  const sp = SPRITES.find(s => s.id === cfg.sprite);
+  loadSprite(cfg.sprite).then(img => {
+    // 草地背景（平铺覆盖）
+    targetCtx.clearRect(0, 0, w, h);
+    const pat = targetCtx.createPattern(GRASS, 'repeat');
+    targetCtx.fillStyle = pat;
+    targetCtx.fillRect(0, 0, w, h);
+    // 顶部天空渐变压一层，避免整图太花
+    const grad = targetCtx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, 'rgba(120,190,255,.55)');
+    grad.addColorStop(0.45, 'rgba(120,190,255,.12)');
+    grad.addColorStop(0.5, 'rgba(0,0,0,0)');
+    targetCtx.fillStyle = grad;
+    targetCtx.fillRect(0, 0, w, h);
+    // 重着色后的角色，等比缩放到高约 h*0.72，底部留 6%
+    const rec = recolorImage(img, sp, cfg);
+    const dh = h * 0.72, dw = dh * (img.width / img.height);
+    targetCtx.drawImage(rec, (w - dw) / 2, h * 0.94 - dh, dw, dh);
+    // 名牌
+    targetCtx.fillStyle = 'rgba(255,248,236,.94)';
+    const nw = Math.max(150, 30 + cfg.name.length * 22);
+    const nx = (w - nw) / 2, ny = h - 46;
+    targetCtx.beginPath();
+    const r = 12;
+    targetCtx.moveTo(nx + r, ny);
+    targetCtx.arcTo(nx + nw, ny, nx + nw, ny + 34, r);
+    targetCtx.arcTo(nx + nw, ny + 34, nx, ny + 34, r);
+    targetCtx.arcTo(nx, ny + 34, nx, ny, r);
+    targetCtx.arcTo(nx, ny, nx + nw, ny, r);
+    targetCtx.fill();
+    targetCtx.lineWidth = 3; targetCtx.strokeStyle = '#2b2140'; targetCtx.stroke();
+    targetCtx.fillStyle = '#2b2140';
+    targetCtx.font = '700 19px "PingFang SC","Microsoft YaHei",sans-serif';
+    targetCtx.textAlign = 'center'; targetCtx.textBaseline = 'middle';
+    targetCtx.fillText(cfg.name + ' · ' + cfg.num, w / 2, ny + 18);
+    if (callback) callback();
+  });
+}
+
+function draw() {
+  drawScene(ctx, cv.width, cv.height, state);
+  document.getElementById('npName').textContent = state.name || '未命名';
+  document.getElementById('npNum').textContent = state.num;
+}
+
+/* ================= UI ================= */
+function buildSpritePick() {
+  const box = document.getElementById('spritePick');
+  box.innerHTML = '';
+  SPRITES.forEach(sp => {
+    const d = document.createElement('div');
+    d.className = 'opt' + (state.sprite === sp.id ? ' active' : '');
+    d.title = sp.name;
+    const img = document.createElement('img');
+    img.src = sp.src;
+    d.appendChild(img);
+    d.onclick = () => { state.sprite = sp.id; buildSpritePick(); draw(); };
+    box.appendChild(d);
+  });
+}
+function bindColor(id, key) {
+  document.getElementById(id).value = state[key];
+  document.getElementById(id).oninput = e => {
+    state[key] = e.target.value;
+    document.querySelectorAll('[data-team]').forEach(b => b.classList.remove('active'));
+    draw();
+  };
+}
+function refreshUI() {
+  buildSpritePick();
+  bindColor('cJersey', 'jersey');
+  bindColor('cShorts', 'shorts');
+  bindColor('cSocks', 'socks');
+  document.getElementById('pname').value = state.name;
+  document.getElementById('pnum').value = state.num;
+}
+document.querySelectorAll('[data-team]').forEach(b => {
+  b.onclick = () => {
+    const t = TEAMS[b.dataset.team];
+    state.jersey = t.jersey; state.shorts = t.shorts; state.socks = t.socks;
+    refreshUI(); draw();
+    b.classList.add('active');
+  };
+});
+document.getElementById('pname').oninput = e => { state.name = e.target.value; draw(); };
+document.getElementById('pnum').oninput = e => { state.num = e.target.value.replace(/[^0-9]/g, '').slice(0, 2); e.target.value = state.num; draw(); };
+
+document.getElementById('btnRandom').onclick = () => {
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  state.sprite = pick(SPRITES).id;
+  const team = pick(Object.keys(TEAMS));
+  Object.assign(state, TEAMS[team]);
+  state.num = String(Math.floor(Math.random() * 100)).padStart(2, '0');
+  refreshUI(); draw();
+};
+
+/* ================= 阵容存储 ================= */
+const STORE_KEY = 'bk_characters';
+const loadRoster = () => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch (e) { return []; } };
+const saveRoster = r => localStorage.setItem(STORE_KEY, JSON.stringify(r));
+
+function renderRoster() {
+  const grid = document.getElementById('rosterGrid');
+  grid.innerHTML = '';
+  const roster = loadRoster();
+  if (!roster.length) {
+    grid.innerHTML = '<div class="hint">还没有保存球员，配置好后点「保存球员」。</div>';
+    return;
+  }
+  roster.forEach((p, i) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    const img = document.createElement('img');
+    const tmp = document.createElement('canvas');
+    tmp.width = 210; tmp.height = 260;
+    drawScene(tmp.getContext('2d'), tmp.width, tmp.height, p, () => { img.src = tmp.toDataURL(); });
+    const nm = document.createElement('div');
+    nm.className = 'cname'; nm.textContent = p.name + ' · ' + p.num;
+    const del = document.createElement('button');
+    del.className = 'del'; del.textContent = '×';
+    del.onclick = ev => {
+      ev.stopPropagation();
+      const r = loadRoster(); r.splice(i, 1); saveRoster(r); renderRoster();
+    };
+    card.onclick = () => {
+      Object.assign(state, p);
+      refreshUI(); draw();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    card.appendChild(img); card.appendChild(nm); card.appendChild(del);
+    grid.appendChild(card);
+  });
+}
+
+document.getElementById('btnSave').onclick = () => {
+  const r = loadRoster();
+  r.push(JSON.parse(JSON.stringify(state)));
+  saveRoster(r);
+  renderRoster();
+};
+
+document.getElementById('btnSend').onclick = () => {
+  // 保存、标记待推送昵称、并设为出场球员（配色实时生效）
+  const r = loadRoster();
+  const snapshot = JSON.parse(JSON.stringify(state));
+  r.push(snapshot);
+  saveRoster(r);
+  localStorage.setItem('bk_pending_player', JSON.stringify(snapshot));
+  localStorage.setItem('bk_active_player', JSON.stringify(snapshot));
+  renderRoster();
+  const btn = document.getElementById('btnSend');
+  btn.textContent = '已推送 ✓';
+  setTimeout(() => { btn.textContent = '推送到游戏'; }, 2000);
+};
+
+document.getElementById('btnExport').onclick = () => {
+  const out = document.createElement('canvas');
+  out.width = 840; out.height = 1040;
+  drawScene(out.getContext('2d'), out.width, out.height, state, () => {
+    const a = document.createElement('a');
+    a.download = (state.name || 'player') + '_' + state.num + '.png';
+    a.href = out.toDataURL('image/png');
+    a.click();
+  });
+};
+
+GRASS.onload = () => { refreshUI(); draw(); renderRoster(); };
+</script>
+</body>
+</html>
