@@ -354,49 +354,41 @@ canvas[data-src] {
     <script>if(!window.rive){document.write('<script src="https://aya3690.github.io/bicycle-kicks/rive.js"><\/script>');}</script>
     <script>
       // 全部本地化：WASM 引擎从本地目录加载，不走 unpkg CDN
-      // 双源竞速：jsDelivr 与 GitHub Pages 各测 256KB，谁快用谁，失败自动互备
+      // 多源下载：jsDelivr 与 GitHub Pages 互相兜底，完整下载到内存后用 blob 启动，保证成功率
       (function () {
-        var SRC = {
-          riv: ['https://cdn.jsdelivr.net/gh/aya3690/bicycle-kicks@main/file.riv', 'https://aya3690.github.io/bicycle-kicks/file.riv'],
-          wasm: ['https://cdn.jsdelivr.net/npm/@rive-app/webgl2-threads@2.60.0/rive.wasm', 'https://aya3690.github.io/bicycle-kicks/rive.wasm']
-        };
-        function race(urls, probeBytes) {
-          return new Promise(function (resolve) {
-            var done = false, pending = urls.length;
-            function ok(u) { if (!done) { done = true; resolve(u); } }
-            function fail1() { if (--pending === 0 && !done) ok(urls[0]); }
-            urls.forEach(function (u) {
+        var RIV_SRC = ['https://cdn.jsdelivr.net/gh/aya3690/bicycle-kicks@main/file.riv', 'https://aya3690.github.io/bicycle-kicks/file.riv'];
+        var WASM_SRC = ['https://cdn.jsdelivr.net/npm/@rive-app/webgl2-threads@2.60.0/rive.wasm', 'https://aya3690.github.io/bicycle-kicks/rive.wasm'];
+        var hintEl = document.querySelector('#intro-cover .ic-hint');
+
+        function fetchFirst(urls, timeoutMs, onProgress) {
+          var attempts = urls.map(function (u, i) {
+            return function () {
+              if (hintEl) hintEl.textContent = '正在下载游戏资源（源 ' + (i + 1) + '/' + urls.length + '）…';
               var ctrl = new AbortController();
-              var timer = setTimeout(function () { ctrl.abort(); fail1(); }, 15000);
-              var t0 = performance.now();
-              fetch(u, { headers: { Range: 'bytes=0-' + (probeBytes - 1) }, signal: ctrl.signal })
-                .then(function (r) {
-                  return r.arrayBuffer().then(function () {
-                    clearTimeout(timer);
-                    // 成功后按耗时排序：记录到全局，race 返回最快者
-                    ok({ url: u, ms: performance.now() - t0 });
-                  });
-                })
-                .catch(function () { clearTimeout(timer); fail1(); });
-            });
-            // race 语义：第一个成功的不一定最快完成探测，等 2.5s 收集全部再定
-            setTimeout(function () {}, 0);
-          }).then(function (first) {
-            return new Promise(function (resolve) {
-              if (!first || !first.url) return resolve(urls[0]);
-              var results = [first];
-              setTimeout(function () { resolve(results[0].url); }, 2500 - Math.min(2500, first.ms));
-            });
+              var timer = setTimeout(function () { ctrl.abort(); }, timeoutMs);
+              return fetch(u, { signal: ctrl.signal }).then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                var total = +r.headers.get('content-length') || 0;
+                return r.arrayBuffer();
+              }).then(function (buf) {
+                clearTimeout(timer);
+                return buf;
+              }).catch(function (e) { clearTimeout(timer); throw e; });
+            };
           });
+          var chain = Promise.reject();
+          attempts.forEach(function (a) { chain = chain.catch(a); });
+          return chain;
         }
+
         window.__srcReady = (async function () {
-          var rv = await race(SRC.riv, 262144);
-          var wm = await race(SRC.wasm, 131072);
-          rive.RuntimeLoader.setWasmUrl(wm);
-          rive.RuntimeLoader.setWasmFallbackUrl(SRC.wasm[1]);
-          rive.RuntimeLoader.setWasmThreadsUrl(wm);
-          document.querySelector('canvas[data-src]').setAttribute('data-src', rv);
-          return { riv: rv, wasm: wm };
+          var wasmBuf = await fetchFirst(WASM_SRC, 60000);
+          if (hintEl) hintEl.textContent = '正在下载游戏本体（约 10MB）…';
+          var rivBuf = await fetchFirst(RIV_SRC, 180000);
+          rive.RuntimeLoader.setWasmUrl(URL.createObjectURL(new Blob([wasmBuf], { type: 'application/wasm' })));
+          rive.RuntimeLoader.setWasmFallbackUrl(URL.createObjectURL(new Blob([wasmBuf], { type: 'application/wasm' })));
+          rive.RuntimeLoader.setWasmThreadsUrl(URL.createObjectURL(new Blob([wasmBuf], { type: 'application/wasm' })));
+          document.querySelector('canvas[data-src]').setAttribute('data-src', URL.createObjectURL(new Blob([rivBuf])));
         })();
       })();
       // 开场遮罩：加载完成后稍等片刻淡出（盖住 Rive 品牌动画），按键/点击立即跳过
