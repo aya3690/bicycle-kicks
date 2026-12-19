@@ -392,7 +392,7 @@ canvas[data-src] {
             var best = null, pending = urls.length, settled = false;
             function done() {
               if (settled) return;
-              if (best) { settled = true; resolve(best); return; }
+              if (best) { settled = true; resolve(best.url); return; }
               if (pending <= 0) { settled = true; resolve(urls[0]); }
             }
             urls.forEach(function (u) {
@@ -444,12 +444,15 @@ canvas[data-src] {
         window.__srcReady = (async function () {
           var wasmBuf = await download(WASM_CANDIDATES, 60000, '游戏引擎');
           var rivBuf = await download(RIV_CANDIDATES, 240000, '游戏本体');
+          if (hintEl) hintEl.textContent = '资源就绪，正在启动游戏…';
           var wUrl = URL.createObjectURL(new Blob([wasmBuf], { type: 'application/wasm' }));
           rive.RuntimeLoader.setWasmUrl(wUrl);
           rive.RuntimeLoader.setWasmFallbackUrl(wUrl);
           rive.RuntimeLoader.setWasmThreadsUrl(wUrl);
           document.querySelector('canvas[data-src]').setAttribute('data-src', URL.createObjectURL(new Blob([rivBuf])));
-        })();
+        })().catch(function (e) {
+          if (hintEl) hintEl.textContent = '下载失败：' + String(e && e.message || e).slice(0, 80) + '（请刷新重试）';
+        });
       })();
       // 开场遮罩：加载完成后稍等片刻淡出（盖住 Rive 品牌动画），按键/点击立即跳过
       (function () {
