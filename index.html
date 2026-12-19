@@ -441,8 +441,8 @@ canvas[data-src] {
                 var ds = new DecompressionStream('brotli');
                 ab = await new Response(new Blob([ab]).stream().pipeThrough(ds)).arrayBuffer();
               }
-              // 完整性下限：wasm ≥ 2MB，riv ≥ 10MB，防止截断数据进入引擎
-              var minSize = u.indexOf('.wasm') !== -1 ? 2 * 1024 * 1024 : 10 * 1024 * 1024;
+              // 完整性下限：wasm ≥ 2MB，riv ≥ 9.5MB（原始 10.1MB），防止截断数据进入引擎
+              var minSize = u.indexOf('.wasm') !== -1 ? 2 * 1024 * 1024 : 9500000;
               if (ab.byteLength < minSize) throw new Error('truncated ' + ab.byteLength);
               return ab;
             } catch (e) { lastErr = e; }
