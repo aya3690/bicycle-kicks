@@ -425,36 +425,11 @@ canvas[data-src] {
             try {
               if (hintEl) hintEl.textContent = '正在下载' + label + '（源 ' + (i + 1) + '/' + ordered.length + '）…';
               var ctrl = new AbortController();
-              var hardTimer = setTimeout(function () { ctrl.abort(); }, timeoutMs);
+              var timer = setTimeout(function () { ctrl.abort(); }, timeoutMs);
               var r = await fetch(u, { signal: ctrl.signal });
-              if (!r.ok) { clearTimeout(hardTimer); throw new Error('HTTP ' + r.status); }
-              var total = +r.headers.get('content-length') || 0;
-              var loaded = 0, chunks = [];
-              var reader = r.body.getReader();
-              // 停滞看门狗：10 秒没收到数据就放弃当前源
-              var stallTimer = null;
-              function resetStall() {
-                if (stallTimer) clearTimeout(stallTimer);
-                stallTimer = setTimeout(function () { ctrl.abort(); }, 10000);
-              }
-              resetStall();
-              while (true) {
-                var res = await reader.read();
-                if (res.done) break;
-                resetStall();
-                chunks.push(res.value);
-                loaded += res.value.length;
-                if (total && hintEl) {
-                  var pct = Math.min(99, Math.round(loaded * 100 / total));
-                  hintEl.textContent = '正在下载' + label + ' ' + pct + '%（' + (loaded / 1048576).toFixed(1) + '/' + (total / 1048576).toFixed(1) + ' MB）';
-                }
-              }
-              clearTimeout(stallTimer);
-              clearTimeout(hardTimer);
-              var buf = new Uint8Array(loaded), off = 0;
-              chunks.forEach(function (c) { buf.set(c, off); off += c.length; });
-              var ab = buf.buffer;
-              // Brotli 解压
+              if (!r.ok) { clearTimeout(timer); throw new Error('HTTP ' + r.status); }
+              var ab = await r.arrayBuffer();
+              clearTimeout(timer);
               if (u.indexOf('.br') !== -1) {
                 if (hintEl) hintEl.textContent = '正在解压' + label + '…';
                 var ds = new DecompressionStream('brotli');
