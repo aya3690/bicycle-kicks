@@ -356,8 +356,8 @@ canvas[data-src] {
       // 全部本地化：WASM 引擎从本地目录加载，不走 unpkg CDN
       // 多源下载：jsDelivr 与 GitHub Pages 互相兜底，完整下载到内存后用 blob 启动，保证成功率
       (function () {
-        var RIV_SRC = ['https://cdn.jsdelivr.net/gh/aya3690/bicycle-kicks@main/file.riv', 'https://aya3690.github.io/bicycle-kicks/file.riv'];
-        var WASM_SRC = ['https://cdn.jsdelivr.net/npm/@rive-app/webgl2-threads@2.60.0/rive.wasm', 'https://aya3690.github.io/bicycle-kicks/rive.wasm'];
+        var RIV_SRC = ['https://aya3690.github.io/bicycle-kicks/file.riv', 'https://cdn.jsdelivr.net/gh/aya3690/bicycle-kicks@main/file.riv'];
+        var WASM_SRC = ['https://aya3690.github.io/bicycle-kicks/rive.wasm', 'https://cdn.jsdelivr.net/npm/@rive-app/webgl2-threads@2.60.0/rive.wasm'];
         var hintEl = document.querySelector('#intro-cover .ic-hint');
 
         function fetchFirst(urls, timeoutMs, onProgress) {
