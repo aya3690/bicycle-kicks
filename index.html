@@ -405,7 +405,8 @@ canvas[data-src] {
               var t0 = performance.now();
               var ctrl = new AbortController();
               var timer = setTimeout(function () { ctrl.abort(); }, 12000);
-              fetch(u, { headers: { Range: 'bytes=0-98303' }, signal: ctrl.signal })
+              // no-store：避免 Chrome 把探测的 206 分段缓存拿去"满足"后续的完整请求
+              fetch(u, { headers: { Range: 'bytes=0-98303' }, signal: ctrl.signal, cache: 'no-store' })
                 .then(function (r) { return r.arrayBuffer(); })
                 .then(function () {
                   clearTimeout(timer);
@@ -431,15 +432,18 @@ canvas[data-src] {
               if (hintEl) hintEl.textContent = '正在下载' + label + '（源 ' + (i + 1) + '/' + ordered.length + '）…';
               var ctrl = new AbortController();
               var timer = setTimeout(function () { ctrl.abort(); }, timeoutMs);
-              var r = await fetch(u, { signal: ctrl.signal });
-              if (!r.ok) { clearTimeout(timer); throw new Error('HTTP ' + r.status); }
-              var ab = await r.arrayBuffer();
+              var r = await fetch(u, { signal: ctrl.signal, cache: 'no-store' });
               clearTimeout(timer);
+              if (r.status !== 200) throw new Error('HTTP ' + r.status);
+              var ab = await r.arrayBuffer();
               if (u.indexOf('.br') !== -1) {
                 if (hintEl) hintEl.textContent = '正在解压' + label + '…';
                 var ds = new DecompressionStream('brotli');
                 ab = await new Response(new Blob([ab]).stream().pipeThrough(ds)).arrayBuffer();
               }
+              // 完整性下限：wasm ≥ 2MB，riv ≥ 10MB，防止截断数据进入引擎
+              var minSize = u.indexOf('.wasm') !== -1 ? 2 * 1024 * 1024 : 10 * 1024 * 1024;
+              if (ab.byteLength < minSize) throw new Error('truncated ' + ab.byteLength);
               return ab;
             } catch (e) { lastErr = e; }
           }
