@@ -3,25 +3,25 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>自行车倒钩</title>
+    <title>课间足球</title>
     <link rel="canonical" href="https://bicycle-kicks-e179jl.uat.rive.to/" />
-    <meta name="description" content="来体验「自行车倒钩」，一个交互式 Rive 足球小游戏。" />
+    <meta name="description" content="来体验「课间足球」，课间的热血足球小游戏。" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Rive" />
     <meta property="og:title" content="自行车倒钩" />
-    <meta property="og:description" content="来体验「自行车倒钩」，一个交互式 Rive 足球小游戏。" />
+    <meta property="og:description" content="来体验「课间足球」，课间的热血足球小游戏。" />
     <meta property="og:url" content="https://bicycle-kicks-e179jl.uat.rive.to/" />
     <meta property="og:image" content="https://bicycle-kicks-e179jl.uat.rive.to/card" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="自行车倒钩预览图" />
+    <meta property="og:image:alt" content="课间足球预览图" />
     <meta name="twitter:card" content="player" />
     <meta name="twitter:site" content="@rive_app" />
     <meta name="twitter:title" content="自行车倒钩" />
-    <meta name="twitter:description" content="来体验「自行车倒钩」，一个交互式 Rive 足球小游戏。" />
+    <meta name="twitter:description" content="来体验「课间足球」，课间的热血足球小游戏。" />
     <meta name="twitter:image" content="https://bicycle-kicks-e179jl.uat.rive.to/card" />
-    <meta name="twitter:image:alt" content="自行车倒钩预览图" />
+    <meta name="twitter:image:alt" content="课间足球预览图" />
     <meta name="twitter:player" content="https://bicycle-kicks-e179jl.uat.rive.to/embed.html" />
     <meta name="twitter:player:width" content="1200" />
     <meta name="twitter:player:height" content="675" />
@@ -318,7 +318,8 @@ canvas[data-src] {
       <canvas data-src="about:blank" data-drawer="none" data-promo="false" data-runtime="2.60.0" data-runtime-declared></canvas>
     </div>
     <div id="rotate-tip">
-      <span class="rt-icon">📱</span> 请横屏游玩，体验更佳
+      <span class="rt-icon">📱</span> 请横屏游玩（无反应？关闭手机「竖屏锁定」后旋转）
+      <span id="rt-go" style="pointer-events:auto;cursor:pointer;color:#8fd6ff;text-decoration:underline">全屏横屏</span>
       <span id="rt-close">✕</span>
     </div>
     <style>
@@ -336,16 +337,91 @@ canvas[data-src] {
       body.rt-hidden #rotate-tip{display:none !important}
     </style>
     <script>
+      // 手机端限制渲染分辨率：铺满模式下按原生 DPR(2.5~3) 渲染偏卡，降至 1.5 显著提速
+      (function () {
+        var smallScreen = Math.min(window.screen.width, window.screen.height) <= 520;
+        if (!smallScreen) return;
+        try {
+          var real = window.devicePixelRatio || 1;
+          if (real > 1.5) {
+            Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: function () { return 1.5; } });
+          }
+        } catch (e) {}
+      })();
       (function () {
         var close = document.getElementById('rt-close');
-        if (close) close.addEventListener('click', function () {
+        if (close) close.addEventListener('click', function (e) {
+          e.stopPropagation();
           document.body.classList.add('rt-hidden');
         });
+        // 鸿蒙/Android 的微信内核不支持全屏/横屏锁定：优先引导到浏览器打开
+        var inWeChat = /MicroMessenger/i.test(navigator.userAgent);
+        var tipEl = document.getElementById('rotate-tip');
+        if (inWeChat) {
+          tipHint('微信内无法横屏：请点右上角「···」→「在浏览器打开」');
+        }
+        // 横屏全屏：Android 浏览器可用；微信内核/iOS 不支持，只能靠系统关闭竖屏锁定
+        function goLandscape() {
+          var el = document.documentElement;
+          var req = el.requestFullscreen || el.webkitRequestFullscreen;
+          var p = req ? req.call(el) : Promise.reject(new Error('no fs'));
+          p.then(function () {
+            if (screen.orientation && screen.orientation.lock) {
+              return screen.orientation.lock('landscape').catch(function () {
+                tipHint(inWeChat
+                  ? '已尝试全屏：微信内可能无效，请点右上角「···」→「在浏览器打开」'
+                  : '已全屏，如方向未变请关闭手机「竖屏锁定」');
+              });
+            }
+            tipHint(inWeChat
+              ? '当前环境不支持横屏锁定，请点右上角「···」→「在浏览器打开」'
+              : '已全屏，如方向未变请关闭手机「竖屏锁定」');
+          }).catch(function () {
+            tipHint(inWeChat
+              ? '无法自动横屏：请点右上角「···」→「在浏览器打开」'
+              : '无法自动横屏：请下拉控制中心关闭「竖屏锁定」后旋转手机');
+          });
+        }
+        function tipHint(msg) {
+          if (!tipEl) return;
+          var icon = tipEl.querySelector('.rt-icon');
+          tipEl.innerHTML = '';
+          if (icon) tipEl.appendChild(icon);
+          tipEl.appendChild(document.createTextNode(' ' + msg + ' '));
+          var go2 = document.createElement('span');
+          go2.id = 'rt-go';
+          go2.style.cssText = 'pointer-events:auto;cursor:pointer;color:#8fd6ff;text-decoration:underline';
+          go2.textContent = '再试一次';
+          go2.addEventListener('click', function (e) { e.stopPropagation(); goLandscape(); });
+          tipEl.appendChild(go2);
+          var x = document.createElement('span');
+          x.id = 'rt-close';
+          x.style.cssText = 'pointer-events:auto;cursor:pointer;color:#9aa3c7;margin-left:4px;padding:0 2px';
+          x.textContent = '✕';
+          x.addEventListener('click', function (e) {
+            e.stopPropagation();
+            document.body.classList.add('rt-hidden');
+          });
+          tipEl.appendChild(x);
+        }
+        var go = document.getElementById('rt-go');
+        if (go) go.addEventListener('click', function (e) {
+          e.stopPropagation();
+          goLandscape();
+        });
+        // 整条提示也可点
+        if (tipEl) tipEl.addEventListener('click', function () { goLandscape(); });
+        // 首次触摸画面时自动尝试横屏锁定（必须由用户手势触发）
+        window.addEventListener('pointerdown', function () {
+          if (window.matchMedia && window.matchMedia('(orientation: portrait) and (pointer: coarse)').matches) {
+            goLandscape();
+          }
+        }, { once: true });
       })();
     </script>
     <div id="intro-cover">
-      <div class="ic-title">自行车倒钩</div>
-      <div class="ic-sub">BICYCLE KICKS · 中文本地化</div>
+      <div class="ic-title">课间足球</div>
+      <div class="ic-sub">KEJIAN CUP · 课间十分钟 球场见</div>
       <div class="ic-load"><span></span><span></span><span></span></div>
       <div class="ic-hint">加载中，请稍候…</div>
     </div>
@@ -360,6 +436,7 @@ canvas[data-src] {
       .ic-load span:nth-child(3){animation-delay:.4s}
       @keyframes icb{0%,60%,100%{transform:translateY(0);opacity:.35}30%{transform:translateY(-12px);opacity:1}}
       .ic-hint{margin-top:24px;font-size:13px;color:#9aa3c7}
+      @media (max-width:600px){.ic-title{font-size:38px;letter-spacing:8px}.ic-hint{font-size:15px}}
     </style>
     <div id="rive-status" role="status" aria-live="polite">
       <div class="spinner"></div>
@@ -370,9 +447,9 @@ canvas[data-src] {
       // ===== 国内镜像多源并行下载（单流 ~70KB/s，Range 分块多路并发提速）=====
       (function () {
         var GH = 'https://aya3690.github.io/bicycle-kicks';
-        var RIVE_JS_URLS = ['https://cdn.jsdmirror.com/gh/aya3690/bicycle-kicks@main/rive.js', 'https://ghproxy.net/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/rive.js', 'https://gh-proxy.com/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/rive.js', 'https://cdn.jsdelivr.net/npm/@rive-app/webgl2-threads@2.60.0/rive.js', 'https://aya3690.github.io/bicycle-kicks/rive.js'];
-        var WASM_URLS = ['https://cdn.jsdmirror.com/gh/aya3690/bicycle-kicks@main/rive_fallback.wasm.gz', 'https://ghproxy.net/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/rive_fallback.wasm.gz', 'https://gh-proxy.com/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/rive_fallback.wasm.gz', 'https://aya3690.github.io/bicycle-kicks/rive_fallback.wasm.gz', 'https://cdn.jsdmirror.com/gh/aya3690/bicycle-kicks@main/rive_fallback.wasm', 'https://ghproxy.net/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/rive_fallback.wasm', 'https://gh-proxy.com/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/rive_fallback.wasm', 'https://aya3690.github.io/bicycle-kicks/rive_fallback.wasm', 'https://cdn.jsdelivr.net/npm/@rive-app/webgl2-threads@2.60.0/rive_fallback.wasm'];
-        var RIV_URLS = ['https://cdn.jsdmirror.com/gh/aya3690/bicycle-kicks@main/file.riv.gz', 'https://ghproxy.net/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/file.riv.gz', 'https://gh-proxy.com/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/file.riv.gz', 'https://aya3690.github.io/bicycle-kicks/file.riv.gz', 'https://cdn.jsdelivr.net/gh/aya3690/bicycle-kicks@main/file.riv.gz', 'https://cdn.jsdmirror.com/gh/aya3690/bicycle-kicks@main/file.riv', 'https://ghproxy.net/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/file.riv', 'https://gh-proxy.com/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/file.riv', 'https://aya3690.github.io/bicycle-kicks/file.riv', 'https://cdn.jsdelivr.net/gh/aya3690/bicycle-kicks@main/file.riv'];
+        var RIVE_JS_URLS = ['https://www.bikekicks.top/rive.js', 'https://cdn.jsdmirror.com/gh/aya3690/bicycle-kicks@main/rive.js', 'https://ghproxy.net/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/rive.js', 'https://gh-proxy.com/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/rive.js', 'https://cdn.jsdelivr.net/npm/@rive-app/webgl2-threads@2.60.0/rive.js', 'https://aya3690.github.io/bicycle-kicks/rive.js'];
+        var WASM_URLS = ['https://www.bikekicks.top/rive_fallback.wasm.gz', 'https://cdn.jsdmirror.com/gh/aya3690/bicycle-kicks@main/rive_fallback.wasm.gz', 'https://ghproxy.net/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/rive_fallback.wasm.gz', 'https://gh-proxy.com/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/rive_fallback.wasm.gz', 'https://aya3690.github.io/bicycle-kicks/rive_fallback.wasm.gz', 'https://www.bikekicks.top/rive_fallback.wasm', 'https://cdn.jsdmirror.com/gh/aya3690/bicycle-kicks@main/rive_fallback.wasm', 'https://ghproxy.net/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/rive_fallback.wasm', 'https://gh-proxy.com/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/rive_fallback.wasm', 'https://aya3690.github.io/bicycle-kicks/rive_fallback.wasm', 'https://cdn.jsdelivr.net/npm/@rive-app/webgl2-threads@2.60.0/rive_fallback.wasm'];
+        var RIV_URLS = ['https://www.bikekicks.top/file.riv.gz', 'https://cdn.jsdmirror.com/gh/aya3690/bicycle-kicks@main/file.riv.gz', 'https://ghproxy.net/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/file.riv.gz', 'https://gh-proxy.com/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/file.riv.gz', 'https://aya3690.github.io/bicycle-kicks/file.riv.gz', 'https://cdn.jsdelivr.net/gh/aya3690/bicycle-kicks@main/file.riv.gz', 'https://www.bikekicks.top/file.riv', 'https://cdn.jsdmirror.com/gh/aya3690/bicycle-kicks@main/file.riv', 'https://ghproxy.net/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/file.riv', 'https://gh-proxy.com/https://raw.githubusercontent.com/aya3690/bicycle-kicks/main/file.riv', 'https://aya3690.github.io/bicycle-kicks/file.riv', 'https://cdn.jsdelivr.net/gh/aya3690/bicycle-kicks@main/file.riv'];
         var hintEl = document.querySelector('#intro-cover .ic-hint');
         // gzip 是 DecompressionStream 标准格式，全平台支持；仍做一次构造探测兜底
         var useGzip = false;
@@ -412,8 +489,27 @@ canvas[data-src] {
           });
         }
 
+        // 带进度的 gzip 解压（按解压后字节数 / 预估大小显示百分比）
+        async function gunzip(ab, label, expectedOut) {
+          var ds = new DecompressionStream('gzip');
+          var reader = new Blob([ab]).stream().pipeThrough(ds).getReader();
+          var parts = [], out = 0;
+          for (;;) {
+            var r = await reader.read();
+            if (r.done) break;
+            parts.push(r.value);
+            out += r.value.byteLength;
+            if (hintEl && expectedOut) {
+              hint('正在解压' + label + ' ' + Math.min(99, Math.round(out * 100 / expectedOut)) + '%');
+            }
+          }
+          var buf = new Uint8Array(out), off = 0;
+          for (var i = 0; i < parts.length; i++) { buf.set(parts[i], off); off += parts[i].byteLength; }
+          return buf.buffer;
+        }
+
         // 多源并行分块下载：size 探测 -> 6 路 Range 并发 -> 组装校验
-        async function download(urls, minSize, label) {
+        async function download(urls, minSize, label, expectedOut) {
           // 1) 用 64KB 探测确认有可用源，同时拿文件总大小
           var size = 0;
           // 支持 gzip 时只用 .gz 源（同一文件，避免 .gz/原始混用导致大小不一致）
@@ -479,7 +575,7 @@ canvas[data-src] {
               if (buf === null) throw (lastErr || new Error('chunk failed'));
               parts[pi] = buf;
               done++;
-              if (hintEl && label.indexOf('本体') !== -1) {
+              if (hintEl) {
                 var pct = Math.min(99, Math.round(done * CHUNK * 100 / size));
                 hint('正在下载' + label + ' ' + pct + '%');
               }
@@ -495,20 +591,20 @@ canvas[data-src] {
           }
           var ab = out.buffer;
           if (usable[0].indexOf('.gz') !== -1) {
-            hint('正在解压' + label + '…');
-            var ds = new DecompressionStream('gzip');
-            ab = await new Response(new Blob([ab]).stream().pipeThrough(ds)).arrayBuffer();
+            ab = await gunzip(ab, label, expectedOut);
           }
           // 完整性下限（解压后判定）：引擎脚本 ≥ 500KB、wasm ≥ 2MB、riv ≥ 9.5MB
           if (ab.byteLength < minSize) throw new Error('truncated ' + ab.byteLength);
           return ab;
         }
 
+        hint('正在连接加速节点…');
         window.__srcReady = (async function () {
           // 引擎脚本与游戏资源并行下载
-          var jsPromise = download(RIVE_JS_URLS, 500000, '游戏引擎').then(loadScript);
-          var wasmPromise = download(WASM_URLS, 1000000, '游戏引擎');
-          var rivPromise = download(RIV_URLS, 9500000, '游戏本体');
+          var jsPromise = download(RIVE_JS_URLS, 500000, '引擎脚本', 1041817).then(loadScript);
+          var wasmPromise = download(WASM_URLS, 1000000, '游戏引擎', 2813469);
+          var rivPromise = download(RIV_URLS, 9500000, '游戏本体', 10126671);
+          if (hintEl) hint('正在并行加载游戏资源…');
           await jsPromise;
           hint('资源就绪，正在启动游戏…');
           var wasmBuf = await wasmPromise;
@@ -519,12 +615,14 @@ canvas[data-src] {
           var rivBuf = await rivPromise;
           document.querySelector('canvas[data-src]').setAttribute('data-src', URL.createObjectURL(new Blob([rivBuf])));
         })().catch(function (e) {
-          hint('下载失败：' + String(e && e.message || e).slice(0, 80) + '（请刷新重试）');
+          window.__loadError = true;
+          hint('下载失败：' + String(e && e.message || e).slice(0, 60) + '（可点击上方重试）');
         });
       })();
-      // 开场遮罩：加载完成后稍等片刻淡出（盖住 Rive 品牌动画），按键/点击立即跳过
+      // 开场遮罩：游戏就绪后稍等片刻淡出（盖住 Rive 品牌动画）；加载失败显示重试；不提前消失防黑屏
       (function () {
         var cover = document.getElementById('intro-cover');
+        var hintEl = cover.querySelector('.ic-hint');
         var hidden = false;
         function hide() {
           if (hidden) return;
@@ -532,17 +630,17 @@ canvas[data-src] {
           cover.classList.add('hide');
           setTimeout(function () { cover.remove(); }, 800);
         }
-        function ready() {
-          // 再等 2.5 秒让标题画面淡入，然后撤掉遮罩
-          setTimeout(hide, 2500);
-        }
         (function wait() {
-          if (window.__riveLoadedAt) return ready();
+          if (hidden) return;
+          if (window.__riveLoadedAt) { setTimeout(hide, 2500); return; }
+          if (window.__loadError) {
+            hintEl.innerHTML = '资源加载失败，请检查网络后 <span id="ic-retry" style="color:#8fd6ff;text-decoration:underline;cursor:pointer">点击重试</span>';
+            var r = document.getElementById('ic-retry');
+            if (r) r.addEventListener('click', function () { location.reload(); });
+            return;
+          }
           setTimeout(wait, 300);
         })();
-        setTimeout(hide, 20000); // 兜底
-        window.addEventListener('keydown', function () { setTimeout(hide, 1200); }, { once: true });
-        cover.addEventListener('click', function () { setTimeout(hide, 1200); });
       })();
       // 创建的球员自动带入游戏：昵称界面打开时，填入最近创建的球员（A-Z/0-9）
       (function () {
@@ -626,13 +724,72 @@ canvas[data-src] {
 
       });
     </script>
-    <a href="character.html" target="_blank" rel="noopener" style="position:fixed;right:14px;top:14px;z-index:99;background:rgba(23,176,165,.92);color:#fff;text-decoration:none;font:700 14px/1 'PingFang SC','Microsoft YaHei',sans-serif;padding:10px 16px;border-radius:999px;border:2px solid rgba(255,255,255,.6);box-shadow:0 3px 10px rgba(0,0,0,.3);">球员创建</a>
+    <a id="btn-character" href="character.html" target="_blank" rel="noopener" style="position:fixed;right:14px;top:14px;z-index:99;background:rgba(23,176,165,.92);color:#fff;text-decoration:none;font:700 14px/1 'PingFang SC','Microsoft YaHei',sans-serif;padding:10px 16px;border-radius:999px;border:2px solid rgba(255,255,255,.6);box-shadow:0 3px 10px rgba(0,0,0,.3);">球员创建</a>
     <button id="btn-squad" style="position:fixed;right:14px;top:56px;z-index:99;background:rgba(122,111,179,.92);color:#fff;border:none;cursor:pointer;font:700 14px/1 'PingFang SC','Microsoft YaHei',sans-serif;padding:10px 16px;border-radius:999px;border:2px solid rgba(255,255,255,.6);box-shadow:0 3px 10px rgba(0,0,0,.3);">出场球员</button>
     <div id="squad-panel" style="position:fixed;right:14px;top:96px;z-index:99;width:230px;max-height:60vh;overflow-y:auto;background:rgba(20,24,43,.95);border:2px solid rgba(255,255,255,.35);border-radius:14px;padding:10px;display:none;color:#fff;font:14px 'PingFang SC','Microsoft YaHei',sans-serif;">
       <div style="font-weight:700;margin-bottom:8px;">选择出场球员<span id="squad-close" style="float:right;cursor:pointer;color:#9aa3c7;">×</span></div>
       <div id="squad-list"></div>
       <div id="squad-note" style="margin-top:8px;font-size:12px;color:#9aa3c7;line-height:1.5;"></div>
     </div>
+    <script>
+    // ================= 顶部菜单带对齐 =================
+    // 游戏画板随窗口拉伸（Layout 适配），以 1280x720 标定：
+    // 菜单带（操作说明/4v4）纵向中心在画布高 5.5%，左缘在画布宽 61% 处，
+    // 两个按钮右对齐贴到菜单带左侧，随窗口等比缩放。
+    (function () {
+      var CHARA = document.getElementById('btn-character');
+      var SQUAD = document.getElementById('btn-squad');
+      var PANEL = document.getElementById('squad-panel');
+      function layout() {
+        var c = document.querySelector('#rive-stage canvas');
+        if (!c || !CHARA) return;
+        var r = c.getBoundingClientRect();
+        if (!r.width) return;
+        var s = Math.min(r.width / 1280, r.height / 720);
+        var font = Math.max(11, Math.round(14 * s));
+        var padX = Math.max(8, Math.round(16 * s));
+        var padY = Math.max(5, Math.round(10 * s));
+        var gap = Math.max(6, Math.round(8 * s));
+        var bw, bh;
+        [CHARA, SQUAD].forEach(function (el) {
+          el.style.fontSize = font + 'px';
+          el.style.padding = padY + 'px ' + padX + 'px';
+          el.style.borderWidth = Math.max(1, Math.round(2 * s)) + 'px';
+          el.style.boxSizing = 'border-box';
+        });
+        CHARA.style.width = 'auto'; SQUAD.style.width = 'auto';
+        bh = CHARA.offsetHeight;
+        bw = Math.max(CHARA.offsetWidth, SQUAD.offsetWidth) + 2;
+        // 横排：两个按钮并排，整体右缘贴菜单带左侧，纵向居中对齐菜单带
+        var right = r.left + r.width * 0.61 - Math.max(10, 14 * s);
+        var top = Math.max(2, r.top + r.height * 0.055 - bh / 2);
+        CHARA.style.right = 'auto'; CHARA.style.left = (right - bw * 2 - gap) + 'px'; CHARA.style.top = top + 'px';
+        SQUAD.style.right = 'auto'; SQUAD.style.left = (right - bw) + 'px'; SQUAD.style.top = top + 'px';
+        SQUAD.style.width = bw + 'px';
+        // 出场面板挂在按钮下方
+        PANEL.style.right = 'auto';
+        PANEL.style.left = (right - Math.max(bw * 2 + gap, Math.round(230 * s))) + 'px';
+        PANEL.style.top = (top + bh + Math.round(8 * s)) + 'px';
+        PANEL.style.width = Math.max(bw * 2 + gap, Math.round(230 * s)) + 'px';
+        PANEL.style.fontSize = Math.max(11, Math.round(14 * s)) + 'px';
+      }
+      // 只在游戏开始前显示：回车开局后隐藏（游戏内 Enter 是动作键，只隐藏一次）
+      function hideGameBtns() {
+        CHARA.style.display = 'none';
+        SQUAD.style.display = 'none';
+        PANEL.style.display = 'none';
+      }
+      window.addEventListener('keydown', function (e) {
+        if (e.code === 'Enter' || e.code === 'NumpadEnter') hideGameBtns();
+      }, true);
+      window.addEventListener('resize', layout);
+      layout();
+      var iv = setInterval(function () {
+        layout();
+        if (window.__riveLoadedAt) setTimeout(layout, 500), clearInterval(iv);
+      }, 800);
+    })();
+    </script>
     <script>
     // ================= 出场球员：选人 + 实时换色 =================
     (function () {
@@ -642,7 +799,7 @@ canvas[data-src] {
         var t = e.target;
         if (!t || !t.closest) return;
         if (t.closest('#btn-squad') || t.closest('#squad-panel') ||
-            t.closest('a[href="character.html"]') || t.closest('#intro-cover')) {
+            t.closest('#btn-character') || t.closest('#intro-cover')) {
           e.preventDefault();
         }
       }, true);
